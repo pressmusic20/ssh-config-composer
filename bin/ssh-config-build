@@ -1,0 +1,66 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+SCRIPT_DIR=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
+# shellcheck source=../lib/ssh_config.sh
+source "$SCRIPT_DIR/../lib/ssh_config.sh"
+
+TMP_CONFIG=""
+
+cleanup() {
+  if [[ -n $TMP_CONFIG ]]; then
+    rm -f -- "$TMP_CONFIG"
+  fi
+}
+
+main() {
+  local root=${SSH_CONFIG_ROOT:-$HOME/.ssh/config.d}
+  local out=${SSH_CONFIG_OUT:-$HOME/.ssh/config}
+  local check=0
+  VERBOSE=${VERBOSE:-0}
+
+  while (($#)); do
+    case $1 in
+      --root)
+        [[ $# -ge 2 ]] || die "--root requires a path"
+        root=$2
+        shift 2
+        ;;
+      --out)
+        [[ $# -ge 2 ]] || die "--out requires a path"
+        out=$2
+        shift 2
+        ;;
+      --check)
+        check=1
+        shift
+        ;;
+      --verbose)
+        VERBOSE=1
+        shift
+        ;;
+      --help|-h)
+        usage
+        exit 0
+        ;;
+      *)
+        die "unknown option: $1"
+        ;;
+    esac
+  done
+
+  [[ -d $root ]] || die "fragment directory not found: $root" 3
+
+  TMP_CONFIG=$(mktemp)
+  trap cleanup EXIT
+  render_config "$root" > "$TMP_CONFIG"
+
+  if ((check)); then
+    check_output "$out" "$TMP_CONFIG"
+    exit 0
+  fi
+
+  write_output "$out" "$TMP_CONFIG"
+}
+
+main "$@"
