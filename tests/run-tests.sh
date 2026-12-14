@@ -55,3 +55,14 @@ status=$?
 set -e
 [[ $status -eq 3 ]] || fail "rejects Include with status 3"
 pass "reject Include"
+
+cat > "$TMP/root/order" <<'EOF'
+10-base.conf
+missing.conf
+EOF
+set +e
+"$BIN" --root "$TMP/root" --out "$TMP/config" >/dev/null 2>&1
+status=$?
+set -e
+[[ $status -eq 3 ]] || fail "missing order fragment exits 3"
+pass "reject missing order fragment"
